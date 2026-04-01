@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta content="width=device-width, initial-scale=1.0" name="viewport" />
+    <title>AutoX Delivery - Control Center</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = { theme: { extend: { colors: { brand: '#ff2a85', brandGlow: '#ff0066' } } } }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        body { background: radial-gradient(circle at 0% 50%, rgba(255, 42, 133, 0.1) 0%, transparent 40%), radial-gradient(circle at 100% 70%, rgba(255, 0, 102, 0.1) 0%, transparent 40%), #050b14; font-family: 'Inter', sans-serif; }
+        .glass-panel { background: rgba(15, 23, 42, 0.85); backdrop-filter: blur(12px); border: 1px solid rgba(255, 42, 133, 0.2); box-shadow: 0 4px 30px rgba(0, 0, 0, 0.5); }
+        #liveMap svg { width: 100%; height: 400px; background: #020617; border-radius: 20px; border: 1px solid rgba(255, 42, 133, 0.3); box-shadow: 0 0 20px rgba(255, 42, 133, 0.15) inset; }
+        .robot-dot { transition: all 0.8s cubic-bezier(0.4, 0, 0.2, 1); filter: drop-shadow(0 0 8px rgba(255, 255, 255, 0.8)) drop-shadow(0 0 15px #ff2a85); }
+        .neon-text { text-shadow: 0 0 5px rgba(255, 42, 133, 0.8), 0 0 10px rgba(255, 42, 133, 0.5); }
+        .video-container { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 1.5rem; overflow: hidden; border: 2px solid rgba(255, 42, 133, 0.3); }
+        .video-feed { width: 100%; height: 100%; object-fit: cover; }
+        .status-busy { color: #fbbf24 !important; text-shadow: 0 0 10px rgba(251, 191, 36, 0.5); }
+        .item-badge { background: rgba(255, 42, 133, 0.1); border: 1px solid rgba(255, 42, 133, 0.3); padding: 2px 8px; border-radius: 6px; font-size: 11px; margin: 2px; display: inline-block; }
+    </style>
+</head>
+<body class="min-h-screen text-gray-200">
+
+<nav class="fixed top-0 w-full z-50 glass-panel px-6 py-4">
+    <div class="max-w-7xl mx-auto flex justify-between items-center">
+        <div class="flex items-center gap-3">
+            <i data-lucide="bot" class="text-brand w-7 h-7"></i>
+            <span class="text-2xl font-bold"><span class="text-brand neon-text">AutoX</span> Delivery</span>
+        </div>
+        <div class="flex gap-6 text-sm font-medium">
+            <a href="/" class="text-brand">Trang chủ</a>
+            <a href="/order" class="hover:text-brand transition"></a>
+            <a href="/settings" class="hover:text-brand transition">Cài đặt</a>
+        </div>
+        <div id="connectionStatus" class="text-pink-400 text-sm flex items-center gap-2">
+            <span class="w-2 h-2 bg-pink-500 rounded-full animate-pulse shadow-[0_0_8px_#ff2a85]"></span>
+            Robot Online
+        </div>
+    </div>
+</nav>
+
+<main class="pt-24 px-6 pb-12 max-w-7xl mx-auto">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+        <div class="lg:col-span-8 space-y-6">
+            <div class="glass-panel rounded-3xl p-6">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-xl font-semibold flex items-center gap-3">
+                        <i data-lucide="video" class="w-6 h-6 text-brand"></i> Mắt thần Yetla (Live Feed)
+                    </h2>
+                    <div class="flex items-center gap-2 px-3 py-1 bg-red-500/20 text-red-500 rounded-full text-xs font-bold border border-red-500/30">
+                        <span class="w-2 h-2 bg-red-500 rounded-full animate-pulse"></span> REC
+                    </div>
+                </div>
+                <div class="video-container shadow-[0_0_30px_rgba(255,42,133,0.15)]">
+                    <img src="/video_feed" class="video-feed" alt="Video feed đang tải...">
+                    <div class="absolute bottom-4 left-4 bg-black/50 backdrop-blur-md px-3 py-1.5 rounded-lg text-[10px] font-mono border border-white/10">
+                        FPS: 30 | RES: 640x480 | AUTOX-VISION v1.0
+                    </div>
+                </div>
+            </div>
+
+            <div class="glass-panel rounded-3xl p-6">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-xl font-semibold flex items-center gap-3">
+                        <i data-lucide="map" class="w-6 h-6 text-brand"></i> Bản đồ Robot Live
+                    </h2>
+                    <div class="px-4 py-1.5 bg-brand/20 text-brand text-sm rounded-full font-medium border border-brand/30">Giám sát vạch Stop (sọc sọc)</div>
+                </div>
+                <div id="liveMap"></div>
+            </div>
+        </div>
+
+        <div class="lg:col-span-4 space-y-6">
+            <div class="glass-panel rounded-3xl p-6 border-l-4 border-brand">
+                <h2 class="text-lg font-semibold mb-4 text-white">Trạng thái Robot</h2>
+                <div class="space-y-4">
+                    <div class="flex justify-between items-center bg-white/5 p-4 rounded-2xl border border-white/5">
+                        <span class="text-gray-400 text-sm">Vị trí hiện tại</span>
+                        <span id="currentNode" class="font-mono font-bold text-brand neon-text uppercase text-lg">KITCHEN</span>
+                    </div>
+                    <div class="bg-white/5 p-4 rounded-2xl border border-white/5 min-h-[80px]">
+                        <div id="robotStatus" class="font-bold text-gray-400 w-full text-center tracking-wider text-sm mb-2">ĐANG CHỜ LỆNH</div>
+                        <div id="itemsContainer" class="hidden border-t border-white/10 pt-2">
+                            <p class="text-[10px] text-gray-500 uppercase font-bold mb-1">Món ăn đã đặt:</p>
+                            <div id="foodItemsList" class="flex flex-wrap"></div>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3 mt-2">
+                        <button onclick="sendControl('ON')" class="bg-gradient-to-r from-brand to-brandGlow hover:opacity-90 py-4 rounded-xl font-bold text-white shadow-[0_0_15px_rgba(255,42,133,0.4)] transition-all uppercase">Giao hàng</button>
+                        <button onclick="sendControl('OFF')" class="bg-slate-800 hover:bg-slate-700 py-4 rounded-xl font-bold border border-slate-600 transition-all uppercase">Dừng lại</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="glass-panel rounded-3xl p-6">
+                <h2 class="text-lg font-semibold mb-4 flex items-center gap-2 text-white">
+                    <i data-lucide="package" class="w-5 h-5 text-brand"></i> Giao hàng nhanh (Manual)
+                </h2>
+                <div class="space-y-4">
+                    <select id="selectTable" class="w-full bg-slate-900 border border-brand/40 rounded-2xl p-4 text-white focus:outline-none focus:border-brand transition-all">
+                        <option value="">Chọn bàn...</option>
+                        <option value="ban_1">Bàn 1 (Vạch sọc)</option>
+                        <option value="ban_2">Bàn 2 (Vạch sọc)</option>
+                        <option value="ban_3">Bàn 3 (Vạch sọc)</option>
+                        <option value="ban_4">Bàn 4 (Vạch sọc)</option>
+                    </select>
+                    <button onclick="createNewOrder()" class="w-full bg-transparent border-2 border-brand text-brand hover:bg-brand hover:text-white py-4 rounded-2xl font-bold text-lg shadow-[0_0_10px_rgba(255,42,133,0.2)] transition-all uppercase">Gửi đơn</button>
+                    
+                    <button onclick="returnToKitchen()" class="w-full bg-transparent border-2 border-amber-500 text-amber-500 hover:bg-amber-500 hover:text-white py-4 rounded-2xl font-bold text-lg shadow-[0_0_10px_rgba(251,191,36,0.2)] transition-all uppercase flex justify-center items-center gap-2">
+                        <i data-lucide="home" class="w-5 h-5"></i> Quay về bếp
+                    </button>
+                </div>
+            </div>
+
+            <div id="chatCard" class="glass-panel rounded-3xl p-6 border-2 border-brand/30 transition-all duration-500">
+                
+                <div class="flex justify-between items-center mb-2">
+                    <h2 class="text-lg font-semibold flex items-center gap-2 text-white">
+                        <i data-lucide="mic" id="micIcon" class="w-5 h-5 text-brand animate-pulse"></i> Trợ lý AI Yetla
+                    </h2>
+                    <button id="robotMicBtn" onclick="toggleRobotMic()" class="px-3 py-1 bg-brand/20 text-brand text-[10px] font-bold rounded-full border border-brand/50 hover:bg-brand hover:text-white transition-all tracking-wider">
+                        MIC ROBOT: BẬT
+                    </button>
+                </div>
+
+                <div class="bg-white/5 p-4 rounded-2xl border border-white/5 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span class="text-gray-400 text-sm">Trạng thái:</span>
+                        <span id="micStatus" class="text-brand text-sm font-medium animate-pulse">Đang tải...</span>
+                    </div>
+                    <div class="min-h-[40px] p-2 bg-black/30 rounded-lg border border-white/5">
+                        <p id="subtitles" class="text-sm italic text-gray-300">...</p>
+                    </div>
+                </div>
+                <button onclick="initAudio()" id="startAudioBtn" class="mt-3 w-full bg-brand hover:opacity-90 py-3 rounded-xl font-bold text-white shadow-[0_0_15px_rgba(255,42,133,0.2)] transition-all uppercase">Kích hoạt Micro Web</button>
+            </div>
+        </div>
+    </div>
+</main>
+
+<script>
+    lucide.createIcons();
+
+    // ========================================================
+    // LOGIC BẬT/TẮT MIC ROBOT (INMP441)
+    // ========================================================
+    let isRobotMicOn = true;
+    async function toggleRobotMic() {
+        isRobotMicOn = !isRobotMicOn;
+        const btn = document.getElementById('robotMicBtn');
+        
+        if (isRobotMicOn) {
+            btn.innerText = "MIC ROBOT: BẬT";
+            btn.className = "px-3 py-1 bg-brand/20 text-brand text-[10px] font-bold rounded-full border border-brand/50 hover:bg-brand hover:text-white transition-all tracking-wider";
+        } else {
+            btn.innerText = "MIC ROBOT: TẮT";
+            btn.className = "px-3 py-1 bg-slate-800 text-gray-400 text-[10px] font-bold rounded-full border border-slate-600 hover:bg-slate-700 transition-all tracking-wider";
+        }
+
+        try {
+            // Gửi API lên Server Flask (Cần thêm Route này trong app.py)
+            await fetch(`/api/toggle_robot_mic?status=${isRobotMicOn ? 'ON' : 'OFF'}`);
+            console.log("Đã gửi lệnh chuyển trạng thái Mic: " + (isRobotMicOn ? 'ON' : 'OFF'));
+        } catch (e) { 
+            console.error("Lỗi khi kết nối tới Server để tắt Mic", e); 
+        }
+    }
+
+    function renderLiveMap(currentNode = "KITCHEN") {
+        const container = document.getElementById('liveMap');
+        container.innerHTML = `<svg viewBox="0 0 1000 600" xmlns="http://www.w3.org/2000/svg"><g class="neon-line" opacity="0.3"><line x1="150" y1="100" x2="850" y2="100" stroke="#3d0a20" stroke-width="28" stroke-linecap="round"/><line x1="150" y1="260" x2="850" y2="260" stroke="#3d0a20" stroke-width="28" stroke-linecap="round"/><line x1="150" y1="420" x2="850" y2="420" stroke="#3d0a20" stroke-width="28" stroke-linecap="round"/><line x1="200" y1="60" x2="200" y2="460" stroke="#3d0a20" stroke-width="28" stroke-linecap="round"/><line x1="400" y1="60" x2="400" y2="460" stroke="#3d0a20" stroke-width="28" stroke-linecap="round"/><line x1="600" y1="60" x2="600" y2="460" stroke="#3d0a20" stroke-width="28" stroke-linecap="round"/><line x1="800" y1="60" x2="800" y2="460" stroke="#3d0a20" stroke-width="28" stroke-linecap="round"/></g><line x1="200" y1="160" x2="200" y2="200" stroke="#ff2a85" stroke-width="18" stroke-dasharray="6,4" class="neon-line"/><text x="110" y="185" fill="#ff7eb3" font-size="20" font-weight="bold" class="neon-text">Bàn 3</text><line x1="600" y1="160" x2="600" y2="200" stroke="#ff2a85" stroke-width="18" stroke-dasharray="6,4" class="neon-line"/><text x="635" y="185" fill="#ff7eb3" font-size="20" font-weight="bold" class="neon-text">Bàn 2</text><line x1="200" y1="320" x2="200" y2="360" stroke="#ff2a85" stroke-width="18" stroke-dasharray="6,4" class="neon-line"/><text x="110" y="345" fill="#ff7eb3" font-size="20" font-weight="bold" class="neon-text">Bàn 4</text><line x1="600" y1="320" x2="600" y2="360" stroke="#ff2a85" stroke-width="18" stroke-dasharray="6,4" class="neon-line"/><text x="635" y="345" fill="#ff7eb3" font-size="20" font-weight="bold" class="neon-text">Bàn 1</text><text x="835" y="260" fill="#ff2a85" font-size="22" font-weight="bold" class="neon-text uppercase tracking-widest">Kitchen</text><circle id="robotMarker" cx="800" cy="260" r="22" fill="#fff" stroke="#ff2a85" stroke-width="5" class="robot-dot"/><text id="robotLabel" x="800" y="266" text-anchor="middle" fill="#ff2a85" font-size="16" font-weight="bold">R</text></svg>`;
+        updateRobotPosition(currentNode);
+    }
+
+    function updateRobotPosition(node) {
+        const marker = document.getElementById('robotMarker');
+        const label = document.getElementById('robotLabel');
+        if (!marker) return;
+        let x = 800, y = 260; // Kitchen
+        switch(node) {
+            case "KITCHEN": x=800; y=260; break;
+            case "J4": x=600; y=260; break; 
+            case "J5": x=400; y=260; break; 
+            case "J6": x=200; y=260; break;
+            case "B2": case "ban_2": x=600; y=180; break; 
+            case "B1": case "ban_1": x=600; y=340; break; 
+            case "B3": case "ban_3": x=200; y=180; break; 
+            case "B4": case "ban_4": x=200; y=340; break; 
+        }
+        marker.setAttribute('cx', x); marker.setAttribute('cy', y);
+        label.setAttribute('x', x); label.setAttribute('y', y + 6);
+    }
+
+    async function sendControl(action) { 
+        try { 
+            await fetch(`/api/robot_control?mode=${action}`); 
+            updateRobotState(); 
+        } catch (e) { console.error(e); } 
+    }
+    
+    async function createNewOrder() {
+        const table = document.getElementById('selectTable').value;
+        if (!table) return;
+        try {
+            await fetch('/api/new_order', { 
+                method: 'POST', 
+                headers: { 'Content-Type': 'application/json' }, 
+                body: JSON.stringify({ order_id: "ORD"+Date.now(), table: table }) 
+            });
+            updateRobotState();
+        } catch (e) { console.error(e); }
+    }
+
+    // THÊM MỚI: HÀM QUAY VỀ BẾP TỰ ĐỘNG
+    async function returnToKitchen() {
+        try {
+            // Đặt KITCHEN làm đích đến
+            await fetch('/api/new_order', { 
+                method: 'POST', 
+                headers: { 'Content-Type': 'application/json' }, 
+                body: JSON.stringify({ order_id: "RET_"+Date.now(), table: "KITCHEN" }) 
+            });
+            // Tự động bật xe chạy luôn
+            await fetch('/api/robot_control?mode=ON');
+            updateRobotState();
+        } catch (e) { console.error(e); }
+    }
+
+    async function updateRobotState() {
+        try {
+            const res = await fetch('/api/get_robot_state');
+            const data = await res.json();
+            
+            document.getElementById('currentNode').innerText = data.current_node || "KITCHEN";
+            
+            const statusEl = document.getElementById('robotStatus');
+            const itemsContainer = document.getElementById('itemsContainer');
+            const foodItemsList = document.getElementById('foodItemsList');
+
+            if (data.status === "READY") {
+                statusEl.innerText = "📩 ĐƠN CHỜ: " + (data.destination || "...");
+                statusEl.className = "font-bold text-yellow-400 w-full text-center animate-pulse scale-110 transition-all text-sm";
+                
+                if (data.order_items && data.order_items.length > 0) {
+                    itemsContainer.classList.remove('hidden');
+                    foodItemsList.innerHTML = data.order_items.map(item => `<span class="item-badge">${item}</span>`).join('');
+                }
+            } 
+            else if (data.status === "BLOCKED") {
+                statusEl.innerText = "🚨 CÓ VẬT CẢN!";
+                statusEl.className = "font-bold text-red-500 w-full text-center animate-bounce neon-text";
+                itemsContainer.classList.add('hidden'); 
+                if (!window.hasSpokenObstacle) {
+                    window.robotSpeak("Mọi người ơi, nhường đường cho em một chút ạ!");
+                    window.hasSpokenObstacle = true;
+                    setTimeout(() => { window.hasSpokenObstacle = false; }, 10000);
+                }
+            } 
+            else if (data.status === "MOVING") {
+                statusEl.className = "font-bold text-pink-400 w-full text-center tracking-wider neon-text";
+                statusEl.innerText = "🚚 ĐANG DI CHUYỂN...";
+                window.hasSpokenObstacle = false;
+                if (data.order_items && data.order_items.length > 0) {
+                    itemsContainer.classList.remove('hidden');
+                    foodItemsList.innerHTML = data.order_items.map(item => `<span class="item-badge">${item}</span>`).join('');
+                }
+            } 
+            else {
+                statusEl.className = "font-bold text-gray-400 w-full text-center tracking-wider";
+                statusEl.innerText = "SẴN SÀNG";
+                itemsContainer.classList.add('hidden'); 
+                window.hasSpokenObstacle = false;
+            }
+
+            updateRobotPosition(data.current_node || "KITCHEN");
+
+        } catch (e) { console.error(e); }
+    }
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition;
+    let isProcessing = false; 
+
+    function initAudio() {
+        if (!SpeechRecognition) { alert("Trình duyệt không hỗ trợ Mic."); return; }
+        document.getElementById('startAudioBtn').style.display = 'none';
+        recognition = new SpeechRecognition();
+        recognition.lang = 'vi-VN';
+        recognition.continuous = true;
+        recognition.interimResults = true; 
+
+        const statusLabel = document.getElementById('micStatus');
+        const subtitleLabel = document.getElementById('subtitles');
+        const chatCard = document.getElementById('chatCard');
+        const micIcon = document.getElementById('micIcon');
+
+        function setIdleStatus() {
+            isProcessing = false;
+            statusLabel.innerText = "Đang chờ 'Hi Yetla'...";
+            statusLabel.className = "text-brand text-sm font-bold animate-pulse";
+            chatCard.classList.remove('border-amber-500', 'shadow-[0_0_20px_rgba(251,191,36,0.3)]');
+            micIcon.classList.remove('status-busy');
+            micIcon.classList.add('text-brand', 'animate-pulse');
+        }
+
+        function setBusyStatus() {
+            isProcessing = true;
+            statusLabel.innerText = "Đang xử lý...";
+            statusLabel.className = "text-amber-500 text-sm font-bold";
+            chatCard.classList.add('border-amber-500', 'shadow-[0_0_20px_rgba(251,191,36,0.3)]');
+            micIcon.classList.remove('text-brand', 'animate-pulse');
+            micIcon.classList.add('status-busy');
+        }
+
+        window.robotSpeak = async function(text) {
+            subtitleLabel.innerText = "Yetla: " + text;
+            try { await fetch(`/api/tts_only?text=${encodeURIComponent(text)}`); } catch (error) { console.error(error); }
+        }
+
+        recognition.onstart = () => { if (!isProcessing) setIdleStatus(); };
+        recognition.onerror = (e) => { if (e.error !== 'aborted') console.error("❌ Lỗi Mic:", e.error); };
+
+        recognition.onresult = (event) => {
+            if (isProcessing) return; 
+            let interimTranscript = '';
+            let finalTranscript = '';
+            for (let i = event.resultIndex; i < event.results.length; ++i) {
+                if (event.results[i].isFinal) finalTranscript += event.results[i][0].transcript;
+                else interimTranscript += event.results[i][0].transcript;
+            }
+            let currentText = (finalTranscript || interimTranscript).toLowerCase().trim();
+            if (!currentText) return;
+            subtitleLabel.innerText = "Đang nghe: " + currentText;
+            
+            if (finalTranscript) {
+                let transcript = finalTranscript.toLowerCase().trim();
+                const wakeWords = ["hi yetla", "hey yetla", "hai yetla", "yet la", "yết la", "dét là", "dét la", "jesla", "dép la", "dép là", "giết la", "hết la", "dết la", "yết là", "ghét la", "hài tết", "hai dép", "haiz là", "ít la", "hãy jella", "yesla", "yella", "zét la", "jét la", "nhét la"];
+                let foundWord = null;
+                let firstIndex = 9999;
+                wakeWords.forEach(word => {
+                    let idx = transcript.indexOf(word);
+                    if (idx !== -1 && idx < firstIndex) { firstIndex = idx; foundWord = word; }
+                });
+
+                if (foundWord) {
+                    let command = transcript.substring(firstIndex + foundWord.length).trim();
+                    if (command.length < 2) command = "chào em đi";
+                    setBusyStatus();
+                    recognition.abort(); 
+                    sendToAI(command);
+                }
+            }
+        };
+
+        function sendToAI(text) {
+            fetch('/api/ai_chat', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ text: text }) })
+            .then(res => res.json())
+            .then(resData => {
+                if (resData.status === "success") {
+                    try {
+                        const aiData = JSON.parse(resData.data);
+                        if(aiData.reply) { subtitleLabel.innerText = "Yetla: " + aiData.reply; }
+                        // Tìm đoạn này trong file index.html của anh
+                        if (aiData.action === "move" && aiData.target) {
+                            document.getElementById('selectTable').value = aiData.target;
+                            createNewOrder(); 
+                        }
+                        else if (aiData.action === "stop") {
+                            sendControl('OFF');
+                            // Khi dừng thì cũng nên tắt nhạc cho lịch sự anh nhỉ
+                            fetch(`/api/music_control?mode=stop`); 
+                        }
+                        else if (aiData.action === "do_mixi") {
+                            sendControl('do_mixi'); // Lệnh cho motor xoay nhảy
+                        }
+                        else if (aiData.action === "dance") sendControl('DANCE');
+                        else if (aiData.action === "zigzag") sendControl('ZIGZAG');
+                    } catch (e) { console.error("Lỗi Parse JSON UI", e); }
+                }
+                setTimeout(() => { setIdleStatus(); try { recognition.start(); } catch(e) {} }, 4000); 
+            }).catch(e => { 
+                statusLabel.innerText = "Lỗi AI!"; 
+                setTimeout(() => { setIdleStatus(); try { recognition.start(); } catch(e) {} }, 2000); 
+            });
+        }
+
+        recognition.onend = () => { if (!isProcessing) setTimeout(() => { try { recognition.start(); } catch(e) {} }, 300); };
+        recognition.start();
+        window.robotSpeak("Yetla là sản phẩm AutoX Delivery, anh Mạnh có gì phân phó ạ!");
+    }
+
+    document.addEventListener('DOMContentLoaded', () => { renderLiveMap("KITCHEN"); setInterval(updateRobotState, 2000); });
+</script>
+</body>
+</html>

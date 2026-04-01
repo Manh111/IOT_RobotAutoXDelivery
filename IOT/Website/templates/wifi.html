@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Cấu hình WiFi cho Robot</title>
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            background: linear-gradient(135deg, #0F2032 0%, #25415c 100%);
+            color: white;
+            font-family: 'Inter', sans-serif;
+        }
+        .glass-panel {
+            background: rgba(28, 50, 74, 0.7);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 2px 16px 0 rgba(0,0,0,0.15);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center">
+    <div class="glass-panel rounded-3xl p-8 w-full max-w-md mx-auto mt-16">
+        <h1 class="text-2xl font-bold mb-6 flex items-center gap-2">
+            <i data-lucide="wifi" class="w-6 h-6 text-brand"></i>
+            Cấu hình WiFi cho Robot
+        </h1>
+        <form id="wifiForm" class="space-y-4" onsubmit="return submitWifi(event)">
+            <div>
+                <label class="block mb-1 font-medium">Chọn mạng WiFi</label>
+                <div class="flex gap-2">
+                    <select id="ssidSelect" class="w-full rounded-lg bg-dark-card text-white border border-white/10 px-3 py-2" onchange="ssidInput.value=this.value">
+                        <option value="">-- Chọn mạng WiFi --</option>
+                    </select>
+                    <button type="button" onclick="scanWifi()" class="bg-brand hover:bg-brand-dark text-white px-3 py-2 rounded-lg font-bold flex items-center gap-1">
+                        <i data-lucide="refresh-cw" class="w-4 h-4"></i> Quét
+                    </button>
+                </div>
+            </div>
+            <div>
+                <label class="block mb-1 font-medium">SSID</label>
+                <input id="ssidInput" name="ssid" required class="w-full rounded-lg bg-dark-card text-white border border-white/10 px-3 py-2" placeholder="Nhập tên WiFi hoặc chọn ở trên"/>
+            </div>
+            <div>
+                <label class="block mb-1 font-medium">Mật khẩu</label>
+                <input id="passwordInput" name="password" type="password" required class="w-full rounded-lg bg-dark-card text-white border border-white/10 px-3 py-2" placeholder="Nhập mật khẩu WiFi"/>
+            </div>
+            <button type="submit" class="w-full bg-brand hover:bg-brand-dark text-white font-bold py-3 rounded-xl transition flex items-center justify-center gap-2">
+                <i data-lucide="send"></i> Kết nối WiFi
+            </button>
+        </form>
+        <div id="wifiStatus" class="mt-4 text-sm text-center"></div>
+    </div>
+    <script>
+        lucide.createIcons();
+        const ssidSelect = document.getElementById('ssidSelect');
+        const ssidInput = document.getElementById('ssidInput');
+        const wifiStatus = document.getElementById('wifiStatus');
+
+        async function scanWifi() {
+            wifiStatus.innerHTML = '<span class="text-blue-400">Đang quét mạng WiFi...</span>';
+            ssidSelect.innerHTML = '<option value="">-- Chọn mạng WiFi --</option>';
+            try {
+                const res = await fetch('/api/scan_wifi');
+                const data = await res.json();
+                if (data.status === 'success' && Array.isArray(data.wifi_list)) {
+                    data.wifi_list.forEach(ssid => {
+                        const opt = document.createElement('option');
+                        opt.value = ssid;
+                        opt.textContent = ssid;
+                        ssidSelect.appendChild(opt);
+                    });
+                    wifiStatus.innerHTML = '<span class="text-green-400">Đã quét xong. Chọn mạng WiFi bên trên.</span>';
+                } else {
+                    wifiStatus.innerHTML = '<span class="text-red-400">Không tìm thấy mạng WiFi nào.</span>';
+                }
+            } catch (e) {
+                wifiStatus.innerHTML = '<span class="text-red-400">Lỗi kết nối server.</span>';
+            }
+        }
+
+        async function submitWifi(e) {
+            e.preventDefault();
+            const ssid = ssidInput.value.trim();
+            const password = document.getElementById('passwordInput').value;
+            if (!ssid || !password) {
+                wifiStatus.innerHTML = '<span class="text-red-400">Vui lòng nhập đầy đủ thông tin.</span>';
+                return false;
+            }
+            wifiStatus.innerHTML = '<span class="text-blue-400">Đang gửi thông tin WiFi...</span>';
+            try {
+                const res = await fetch('/api/set_wifi', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ ssid, password })
+                });
+                const data = await res.json();
+                if (data.status === 'success') {
+                    wifiStatus.innerHTML = '<span class="text-green-400">Kết nối WiFi thành công!</span>';
+                } else {
+                    wifiStatus.innerHTML = '<span class="text-red-400">' + (data.error || 'Kết nối thất bại.') + '</span>';
+                }
+            } catch (e) {
+                wifiStatus.innerHTML = '<span class="text-red-400">Lỗi gửi thông tin WiFi.</span>';
+            }
+            return false;
+        }
+    </script>
+</body>
+</html>
