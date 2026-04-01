@@ -51,7 +51,7 @@ PAUSED_FRAME_BYTES = None
 # ==========================================
 # CẤU HÌNH AI (GROQ VÀ GOOGLE AI)
 # ==========================================
-GOOGLE_AI_API_KEY = "AIzaSyDPJM-IOjUF4n5B66NoMncSOA5pYAJS7SQ" 
+GOOGLE_AI_API_KEY = "" 
 GOOGLE_AI_MODEL = "gemini-flash-latest"
 
 genai.configure(api_key=GOOGLE_AI_API_KEY)
@@ -63,7 +63,7 @@ except Exception as e:
     print(f"⚠️ Lỗi khởi tạo Google AI: {e}")
     google_model = None
 
-GROQ_API_KEY = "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" 
+GROQ_API_KEY = "" 
 groq_client = None
 if GROQ_API_KEY.startswith("gsk_"): 
     try:
